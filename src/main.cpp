@@ -4,7 +4,9 @@
 //   - storage         : lưu/tải/xóa lịch sử hội thoại dạng JSON
 //   - model_manager   : quét và đổi file model .gguf ngay trong lúc chạy
 //   - metrics         : đo TTFT, tokens/s, RAM/VRAM và ghi log CSV
+#include <algorithm>
 #include <cstdio>
+#include <filesystem>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -146,6 +148,14 @@ static void split_command(const std::string & input, std::string & cmd, std::str
     }
 }
 
+static bool same_file_path(const std::string & a, const std::string & b) {
+    if (a == b) {
+        return true;
+    }
+    std::error_code ec;
+    return std::filesystem::equivalent(std::filesystem::u8path(a), std::filesystem::u8path(b), ec) && !ec;
+}
+
 static void print_usage(const char * prog) {
     std::printf(
         "\nCách dùng:\n  %s -m model.gguf [-c ngữ_cảnh] [-t luồng_CPU] [-ngl lớp_GPU] "
@@ -157,12 +167,12 @@ static void print_help() {
     std::printf(
         "\nCác lệnh hỗ trợ:\n"
         "  /moi            : Bắt đầu cuộc trò chuyện mới (xóa ngữ cảnh hiện tại)\n"
-        "  /luu [tên]      : Lưu hội thoại hiện tại ra file JSON trong history/\n"
+        "  /luu [tên]      : Lưu hội thoại ra JSON trong history/ (tự thêm _1, _2 nếu trùng tên)\n"
         "  /lichsu         : Xem danh sách các hội thoại đã lưu\n"
         "  /mo <số|tên>    : Mở lại một hội thoại đã lưu để chat tiếp\n"
         "  /xoa <số|tên>   : Xóa một file hội thoại đã lưu\n"
         "  /models         : Liệt kê các file .gguf trong thư mục models\n"
-        "  /chon <số>      : Đổi sang model khác ngay trong lúc chạy\n"
+        "  /chon <số>      : Đổi sang model khác (nên /luu trước nếu muốn giữ đoạn chat cũ)\n"
         "  /thongke        : Bật/tắt dòng thống kê hiệu năng dưới mỗi câu trả lời\n"
         "  /giup           : Hiện bảng lệnh này\n"
         "  /thoat          : Thoát chương trình\n\n");
@@ -351,7 +361,7 @@ int main(int argc, char ** argv) {
                 } else {
                     std::printf("\nDanh sách model trong %s:\n", models_dir.c_str());
                     for (size_t i = 0; i < models.size(); ++i) {
-                        const bool is_cur = (models[i].path == cfg.model_path);
+                        const bool is_cur = same_file_path(models[i].path, cfg.model_path);
                         std::printf("  [%zu] %s (%s)%s\n",
                                     i + 1, models[i].name.c_str(),
                                     format_file_size(models[i].size_bytes).c_str(),
@@ -378,10 +388,11 @@ int main(int argc, char ** argv) {
                     continue;
                 }
                 const ModelInfo & target = models[idx - 1];
-                if (target.path == cfg.model_path) {
+                if (same_file_path(target.path, cfg.model_path)) {
                     std::printf("(Đang dùng sẵn model '%s')\n", target.name.c_str());
                     continue;
                 }
+                const bool had_active_chat = (history.size() > 1);
                 const std::string old_path = cfg.model_path;
                 cfg.model_path             = target.path;
                 std::printf("Đang chuyển sang model '%s'...\n", target.name.c_str());
@@ -401,8 +412,9 @@ int main(int argc, char ** argv) {
                 if (engine.using_fallback_template()) {
                     std::printf("(Cảnh báo: model mới không có chat_template, dùng mặc định chatml)\n");
                 }
-                std::printf("Đã chuyển sang '%s' (ngữ cảnh %d token, bắt đầu phiên mới).\n",
-                            target.name.c_str(), engine.n_ctx());
+                std::printf("Đã chuyển sang '%s' (ngữ cảnh %d token, bắt đầu phiên mới%s).\n",
+                            target.name.c_str(), engine.n_ctx(),
+                            had_active_chat ? "; dùng /luu trước lần sau nếu cần giữ hội thoại cũ" : "");
                 continue;
             }
 

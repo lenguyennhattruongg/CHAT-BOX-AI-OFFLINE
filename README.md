@@ -71,3 +71,9 @@ cmake --build build --config Release -j 8
 - Phím `Esc` (khi AI đang trả lời): Dừng sinh câu trả lời giữa chừng mà không thoát app
 
 Mỗi lượt chat tự động ghi thêm 1 dòng số liệu vào `logs/benchmark.csv` để tiện tổng hợp so sánh đưa vào báo cáo.
+
+## 5. Lưu ý kỹ thuật về RAM và VRAM khi báo cáo
+
+- **RAM (`GetProcessMemoryInfo`):** đo đúng `WorkingSetSize` của riêng tiến trình `chatbot.exe`.
+- **VRAM (`nvmlDeviceGetMemoryInfo` qua `nvml.dll`):** đọc tổng VRAM đang sử dụng trên GPU NVIDIA 0 của toàn máy (bao gồm cả Windows Desktop, trình duyệt và ứng dụng khác). Vì vậy khi chạy CPU (`-ngl 0`), chỉ số VRAM vẫn hiển thị mức đang dùng của toàn hệ thống (khi đánh giá mức chiếm VRAM riêng của model nên lấy hiệu số VRAM trước/sau khi nạp model). Trên máy chỉ dùng GPU AMD/Intel, mục VRAM tự ẩn an toàn.
+

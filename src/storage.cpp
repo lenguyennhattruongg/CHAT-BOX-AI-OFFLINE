@@ -2,6 +2,7 @@
 #include "storage.h"
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
 #include <cstdio>
 #include <ctime>
 #include <filesystem>
@@ -43,11 +44,21 @@ static std::string current_timestamp_filename() {
 static std::string sanitize_filename(const std::string & raw) {
     std::string out;
     for (unsigned char ch : raw) {
-        if (std::isalnum(ch) || ch == '-' || ch == '_') {
-            out.push_back((char) ch);
-        } else if (ch == ' ') {
-            out.push_back('_');
+        if (ch < 0x20 || ch == '<' || ch == '>' || ch == ':' || ch == '"' ||
+            ch == '/' || ch == '\\' || ch == '|' || ch == '?' || ch == '*') {
+            continue;
         }
+        if (ch == ' ') {
+            out.push_back('_');
+        } else {
+            out.push_back((char) ch);
+        }
+    }
+    while (!out.empty() && (out.back() == '.' || out.back() == '_' || out.back() == ' ')) {
+        out.pop_back();
+    }
+    while (!out.empty() && (out.front() == '.' || out.front() == '_')) {
+        out.erase(out.begin());
     }
     if (out.empty()) {
         return current_timestamp_filename();
@@ -418,9 +429,15 @@ bool save_conversation(
         return false;
     }
 
-    const std::string id        = sanitize_filename(custom_name);
+    const std::string base_id   = sanitize_filename(custom_name);
+    std::string       id        = base_id;
+    fs::path          file_path = dir / fs::u8path(id + ".json");
+    // Tránh ghi đè âm thầm nếu file trùng tên đã tồn tại
+    for (int suffix = 1; fs::exists(file_path, ec); ++suffix) {
+        id        = base_id + "_" + std::to_string(suffix);
+        file_path = dir / fs::u8path(id + ".json");
+    }
     const std::string timestamp = current_timestamp_pretty();
-    const fs::path    file_path = dir / fs::u8path(id + ".json");
 
     std::ofstream ofs(file_path, std::ios::binary | std::ios::trunc);
     if (!ofs) {
