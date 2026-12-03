@@ -15,6 +15,7 @@ struct TurnMetrics {
     double      ttft_ms     = 0.0;
     double      prefill_ms  = 0.0;
     double      decode_ms   = 0.0;
+    double      total_ms    = 0.0;
     int         n_prompt    = 0;
     int         n_reused    = 0;
     int         n_generated = 0;

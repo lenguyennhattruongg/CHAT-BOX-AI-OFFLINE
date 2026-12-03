@@ -96,6 +96,35 @@ static bool read_line(std::string & line) {
     return static_cast<bool>(std::getline(std::cin, line));
 }
 
+// Kiểm tra người dùng có bấm phím Esc trong cửa sổ Console hay không (không chặn luồng, không làm mất chữ đang gõ).
+static bool was_esc_pressed() {
+#ifdef _WIN32
+    HANDLE in   = GetStdHandle(STD_INPUT_HANDLE);
+    DWORD  mode = 0;
+    if (!GetConsoleMode(in, &mode)) {
+        return false;  // Đang đọc từ pipe/file chứ không phải console tương tác
+    }
+    DWORD count = 0;
+    if (!GetNumberOfConsoleInputEvents(in, &count) || count == 0) {
+        return false;
+    }
+    std::vector<INPUT_RECORD> events(count);
+    DWORD                     read = 0;
+    if (!PeekConsoleInputW(in, events.data(), count, &read)) {
+        return false;
+    }
+    for (DWORD i = 0; i < read; ++i) {
+        if (events[i].EventType == KEY_EVENT &&
+            events[i].Event.KeyEvent.bKeyDown &&
+            events[i].Event.KeyEvent.wVirtualKeyCode == VK_ESCAPE) {
+            FlushConsoleInputBuffer(in);
+            return true;
+        }
+    }
+#endif
+    return false;
+}
+
 static std::string trim(const std::string & s) {
     const char * ws    = " \t\r\n";
     const size_t begin = s.find_first_not_of(ws);
@@ -208,7 +237,7 @@ int main(int argc, char ** argv) {
         std::printf("(Cảnh báo: model không gắn chat_template, dùng mặc định chatml)\n");
     }
     std::printf("Đã nạp xong (ngữ cảnh %d token).\n", engine.n_ctx());
-    std::printf("Gõ câu hỏi rồi nhấn Enter. Lệnh cơ bản: /moi, /luu, /lichsu, /models, /giup, /thoat.\n\n");
+    std::printf("Gõ câu hỏi rồi nhấn Enter (bấm Esc để dừng giữa chừng). Lệnh: /moi, /luu, /lichsu, /models, /giup, /thoat.\n\n");
 
     const std::string        history_dir  = "history";
     const std::string        csv_log_path = "logs/benchmark.csv";
@@ -289,6 +318,14 @@ int main(int argc, char ** argv) {
                     history = std::move(loaded);
                     engine.reset_cache();
                     std::printf("(Đã mở hội thoại '%s' với %zu tin nhắn)\n", title.c_str(), history.size());
+                    for (const auto & msg : history) {
+                        if (msg.role == "user") {
+                            std::printf("\033[32mBạn> \033[0m%s\n", msg.content.c_str());
+                        } else if (msg.role == "assistant") {
+                            std::printf("\033[33mAI> \033[0m%s\n", msg.content.c_str());
+                        }
+                    }
+                    std::printf("\n");
                 } else {
                     std::fprintf(stderr, "Lỗi mở lịch sử: %s\n", error.c_str());
                 }
@@ -384,10 +421,13 @@ int main(int argc, char ** argv) {
 
         std::printf("\033[33mAI> ");
         std::fflush(stdout);
-        const ChatResult r = engine.chat(history, [](const std::string & piece) {
-            std::fwrite(piece.data(), 1, piece.size(), stdout);
-            std::fflush(stdout);
-        });
+        const ChatResult r = engine.chat(
+            history,
+            [](const std::string & piece) {
+                std::fwrite(piece.data(), 1, piece.size(), stdout);
+                std::fflush(stdout);
+            },
+            was_esc_pressed);
         std::printf("\033[0m\n");
 
         if (!r.ok) {
@@ -396,6 +436,14 @@ int main(int argc, char ** argv) {
             if (r.hit_context_limit) {
                 std::fprintf(stderr, "Gõ /moi để bắt đầu cuộc trò chuyện mới.\n");
             }
+            continue;
+        }
+
+        if (r.stopped_by_user) {
+            std::printf("\033[90m(Đã dừng câu trả lời bằng phím Esc)\033[0m\n");
+        }
+        if (r.text.empty() && r.stopped_by_user) {
+            history.pop_back();
             continue;
         }
 

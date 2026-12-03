@@ -102,6 +102,7 @@ TurnMetrics compute_turn_metrics(const ChatResult & r, int ctx_used, int ctx_tot
     m.ttft_ms     = r.ttft_ms;
     m.prefill_ms  = r.prefill_ms;
     m.decode_ms   = r.decode_ms;
+    m.total_ms    = r.prefill_ms + r.decode_ms;
     m.n_prompt    = r.n_prompt_tokens;
     m.n_reused    = r.n_reused_tokens;
     m.n_generated = r.n_generated_tokens;
@@ -121,8 +122,8 @@ TurnMetrics compute_turn_metrics(const ChatResult & r, int ctx_used, int ctx_tot
 
 void print_turn_metrics(const TurnMetrics & m) {
     std::printf(
-        "\033[90m[Hiệu năng] TTFT: %.0f ms | Prefill: %.1f tok/s | Decode: %.1f tok/s (%d tok) | Ngữ cảnh: %d/%d",
-        m.ttft_ms, m.prefill_tps, m.decode_tps, m.n_generated, m.ctx_used, m.ctx_total);
+        "\033[90m[Hiệu năng] TTFT: %.0f ms | Tổng: %.2f s | Prefill: %.1f tok/s | Decode: %.1f tok/s (%d tok) | Ngữ cảnh: %d/%d",
+        m.ttft_ms, m.total_ms / 1000.0, m.prefill_tps, m.decode_tps, m.n_generated, m.ctx_used, m.ctx_total);
     if (m.mem.ram_mb >= 0.0) {
         std::printf(" | RAM: %.0f MB", m.mem.ram_mb);
     }
@@ -181,14 +182,14 @@ bool append_benchmark_csv(
 
     if (write_header) {
         ofs << "timestamp,model,n_ctx,n_gpu_layers,n_threads,n_prompt,n_reused,n_generated,"
-               "ttft_ms,prefill_ms,decode_ms,prefill_tps,decode_tps,ram_mb,vram_used_mb,vram_total_mb\n";
+               "ttft_ms,prefill_ms,decode_ms,total_ms,prefill_tps,decode_tps,ram_mb,vram_used_mb,vram_total_mb\n";
     }
 
     const std::string model_name = fs::u8path(cfg.model_path).filename().u8string();
     char              line[512];
     std::snprintf(
         line, sizeof(line),
-        "%s,%s,%d,%d,%d,%d,%d,%d,%.1f,%.1f,%.1f,%.2f,%.2f,%.1f,%.1f,%.1f\n",
+        "%s,%s,%d,%d,%d,%d,%d,%d,%.1f,%.1f,%.1f,%.1f,%.2f,%.2f,%.1f,%.1f,%.1f\n",
         now_iso_local().c_str(),
         csv_escape(model_name).c_str(),
         cfg.n_ctx,
@@ -200,6 +201,7 @@ bool append_benchmark_csv(
         m.ttft_ms,
         m.prefill_ms,
         m.decode_ms,
+        m.total_ms,
         m.prefill_tps,
         m.decode_tps,
         m.mem.ram_mb,

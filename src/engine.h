@@ -33,6 +33,7 @@ struct ChatResult {
     std::string error;                      // lý do lỗi nếu ok == false
     std::string text;                       // toàn bộ câu trả lời
     bool        hit_context_limit  = false; // true nếu hết ngữ cảnh nên câu trả lời bị cắt hoặc không chạy được
+    bool        stopped_by_user    = false; // true nếu người dùng bấm dừng giữa chừng (Esc)
     int         n_prompt_tokens    = 0;     // tổng số token của prompt (toàn bộ lịch sử)
     int         n_reused_tokens    = 0;     // số token được dùng lại từ bộ nhớ đệm (không phải tính lại)
     int         n_generated_tokens = 0;     // số token đã sinh ra
@@ -43,6 +44,8 @@ struct ChatResult {
 
 // Được gọi mỗi khi có thêm một mảnh chữ. Mảnh luôn là UTF-8 hoàn chỉnh (không bị cắt giữa ký tự).
 using TokenCallback = std::function<void(const std::string &)>;
+// Trả về true nếu người dùng muốn dừng sinh giữa chừng.
+using StopCallback  = std::function<bool()>;
 
 class Engine {
 public:
@@ -61,7 +64,10 @@ public:
 
     // Sinh câu trả lời cho hội thoại `messages` (tin nhắn cuối cùng thường là của "user").
     // Engine tự tái sử dụng bộ nhớ đệm: nếu phần đầu của hội thoại không đổi so với lần trước thì không tính lại.
-    ChatResult chat(const std::vector<ChatMessage> & messages, const TokenCallback & on_piece);
+    ChatResult chat(
+        const std::vector<ChatMessage> & messages,
+        const TokenCallback & on_piece,
+        const StopCallback & should_stop = nullptr);
 
     // Xóa bộ nhớ đệm (dùng khi bắt đầu hội thoại mới hoặc nạp lại lịch sử cũ)
     void reset_cache();

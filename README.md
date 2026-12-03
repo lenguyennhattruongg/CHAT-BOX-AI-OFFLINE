@@ -61,12 +61,13 @@ cmake --build build --config Release -j 8
 - `/moi` : Bắt đầu cuộc trò chuyện mới (xóa ngữ cảnh hiện tại)
 - `/luu [tên]` : Lưu hội thoại thành file JSON vào thư mục `history/`
 - `/lichsu` : Xem danh sách hội thoại đã lưu
-- `/mo <số|tên>` : Nạp lại một hội thoại cũ để chat tiếp
+- `/mo <số|tên>` : Nạp lại một hội thoại cũ, hiển thị lại nội dung và chat tiếp
 - `/xoa <số|tên>` : Xóa file lịch sử đã lưu
 - `/models` : Quét và liệt kê các file `.gguf` trong thư mục models
 - `/chon <số>` : Đổi sang model khác ngay trong lúc chạy
-- `/thongke` : Bật/tắt dòng thống kê hiệu năng (`TTFT`, `Prefill/Decode tok/s`, `Ngữ cảnh`, `RAM`, `VRAM`)
+- `/thongke` : Bật/tắt dòng thống kê hiệu năng (`TTFT`, `Tổng thời gian`, `Prefill/Decode tok/s`, `Ngữ cảnh`, `RAM`, `VRAM`)
 - `/giup` : Hiện bảng hướng dẫn lệnh
 - `/thoat` : Thoát chương trình
+- Phím `Esc` (khi AI đang trả lời): Dừng sinh câu trả lời giữa chừng mà không thoát app
 
 Mỗi lượt chat tự động ghi thêm 1 dòng số liệu vào `logs/benchmark.csv` để tiện tổng hợp so sánh đưa vào báo cáo.

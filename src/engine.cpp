@@ -194,7 +194,10 @@ bool Engine::decode_tokens(const llama_token * tokens, int n, int pos0) {
     return true;
 }
 
-ChatResult Engine::chat(const std::vector<ChatMessage> & messages, const TokenCallback & on_piece) {
+ChatResult Engine::chat(
+    const std::vector<ChatMessage> & messages,
+    const TokenCallback & on_piece,
+    const StopCallback & should_stop) {
     using Clock = std::chrono::steady_clock;
 
     ChatResult r;
@@ -265,6 +268,10 @@ ChatResult Engine::chat(const std::vector<ChatMessage> & messages, const TokenCa
     std::string piece;
     bool        recorded_ttft = false;
     while (true) {
+        if (should_stop && should_stop()) {
+            r.stopped_by_user = true;
+            break;
+        }
         const llama_token next = llama_sampler_sample(smpl_, ctx_, -1);
         if (!recorded_ttft) {
             r.ttft_ms     = std::chrono::duration<double, std::milli>(Clock::now() - t_start).count();
@@ -299,6 +306,10 @@ ChatResult Engine::chat(const std::vector<ChatMessage> & messages, const TokenCa
 
         if ((int) cache_tokens_.size() + 1 >= n_ctx_total) {
             r.hit_context_limit = true;
+            break;
+        }
+        if (should_stop && should_stop()) {
+            r.stopped_by_user = true;
             break;
         }
 
